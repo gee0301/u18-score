@@ -689,12 +689,13 @@ function recordEvent(side,id,code){if(!state.onCourt[side].includes(id)){alert('
  if(!latestEvent&&!latestSub){alert('取り消せる記録がありません。');return}
  if(latestSub&&(!latestEvent||String(latestSub.time||'')>String(latestEvent.time||''))){
   const side=latestSub.side,outs=latestSub.out||[],ins=latestSub.ins||[],current=state.onCourt[side]||[];
-  if(ins.every(id=>current.includes(id))&&outs.every(id=>!current.includes(id))){
-   state.onCourt[side]=sortByNumber(side,[...current.filter(id=>!ins.includes(id)),...outs]);
-   state.periodLineups=state.periodLineups||{};
-   state.periodLineups[latestSub.period]=state.periodLineups[latestSub.period]||{};
-   state.periodLineups[latestSub.period][side]=[...state.onCourt[side]];
+  if(!ins.every(id=>current.includes(id))||!outs.every(id=>!current.includes(id))){
+   alert('現在の出場メンバーが変更されているため、この選手変更は安全に取り消せません。記録履歴から確認してください。');return;
   }
+  state.onCourt[side]=sortByNumber(side,[...current.filter(id=>!ins.includes(id)),...outs]);
+  state.periodLineups=state.periodLineups||{};
+  state.periodLineups[latestSub.period]=state.periodLineups[latestSub.period]||{};
+  state.periodLineups[latestSub.period][side]=[...state.onCourt[side]];
   state.substitutions=state.substitutions.filter(x=>x.id!==latestSub.id);
   save();renderRecord();alert('直前の選手変更を取り消しました。');return;
  }
