@@ -683,7 +683,32 @@ function setFTResult(i,success){const f=window.ftPending;if(!f||i<0||i>=f.result
  }renderFTInput();
 }
 function closeFT(){const el=$('ftOverlay');if(el)el.remove();window.ftPending=null}
-function recordEvent(side,id,code){if(!state.onCourt[side].includes(id)){alert('出場中の選手のみ記録できます。');return}state.events.push({id:uid(),side,playerId:id,code,period:state.period,time:new Date().toISOString()});markAppearance(side,id);save()}function removeEvent(id){state.events=state.events.filter(e=>e.id!==id);save();renderRecord()}function undoLast(){if(!state.events.length)return;state.events.pop();save();renderRecord()}function beginSwap(side){openMultiSub(side)}function tapBench(side,id){alert('選手変更ボタンから、変更する選手を選択してください。')}let periodLineupDraft=null;
+function recordEvent(side,id,code){if(!state.onCourt[side].includes(id)){alert('出場中の選手のみ記録できます。');return}state.events.push({id:uid(),side,playerId:id,code,period:state.period,time:new Date().toISOString()});markAppearance(side,id);save()}function removeEvent(id){state.events=state.events.filter(e=>e.id!==id);save();renderRecord()}function undoLast(){
+ const latestEvent=state.events.reduce((best,e)=>!best||String(e.time||'').localeCompare(String(best.time||''))>0?e:best,null);
+ const latestSub=(state.substitutions||[]).reduce((best,e)=>!best||String(e.time||'').localeCompare(String(best.time||''))>0?e:best,null);
+ if(!latestEvent&&!latestSub){alert('取り消せる記録がありません。');return}
+ if(latestSub&&(!latestEvent||String(latestSub.time||'')>String(latestEvent.time||''))){
+  const side=latestSub.side,outs=latestSub.out||[],ins=latestSub.ins||[],current=state.onCourt[side]||[];
+  if(ins.every(id=>current.includes(id))&&outs.every(id=>!current.includes(id))){
+   state.onCourt[side]=sortByNumber(side,[...current.filter(id=>!ins.includes(id)),...outs]);
+   state.periodLineups=state.periodLineups||{};
+   state.periodLineups[latestSub.period]=state.periodLineups[latestSub.period]||{};
+   state.periodLineups[latestSub.period][side]=[...state.onCourt[side]];
+  }
+  state.substitutions=state.substitutions.filter(x=>x.id!==latestSub.id);
+  save();renderRecord();alert('直前の選手変更を取り消しました。');return;
+ }
+ if(latestEvent.ftBatch){
+  const batch=latestEvent.ftBatch;
+  state.events=state.events.filter(e=>e.ftBatch!==batch);
+  save();renderRecord();alert('直前のフリースロー入力（'+state.events.filter(e=>e.ftBatch===batch).length+'本）をまとめて取り消しました。');return;
+ }
+ state.events=state.events.filter(e=>e.id!==latestEvent.id);
+ save();renderRecord();
+ const p=latestEvent.playerId?getPlayer(latestEvent.side,latestEvent.playerId):null;
+ const label=latestEvent.code==='TEAM_TIMEOUT'?'タイムアウト':(p?'#'+p.number+' ':'')+(commands.find(c=>c[0]===latestEvent.code)?.[1]||latestEvent.code);
+ alert('直前の記録を取り消しました：'+label);
+}function beginSwap(side){openMultiSub(side)}function tapBench(side,id){alert('選手変更ボタンから、変更する選手を選択してください。')}let periodLineupDraft=null;
 
 function openPeriodLineup(period){
  state.periodLineups=state.periodLineups||{};const saved=state.periodLineups[period]||{};
