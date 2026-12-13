@@ -695,14 +695,24 @@ function undoLast(){
  const latestSub=(state.substitutions||[]).reduce((best,e)=>!best||compareActionOrder(e,best)>0?e:best,null);
  if(!latestEvent&&!latestSub){alert('取り消せる記録がありません。');return}
  if(latestSub&&(!latestEvent||compareActionOrder(latestSub,latestEvent)>0)){
-  const side=latestSub.side,outs=latestSub.out||[],ins=latestSub.ins||latestSub.in||[],current=state.onCourt[side]||[];
+  const side=latestSub.side,period=latestSub.period,outs=latestSub.out||[],ins=latestSub.ins||latestSub.in||[],current=state.onCourt[side]||[];
+  // Qを移動した後に前のQの交代を取り消すと、現在Qの出場5人を壊すため安全側で停止する。
+  if(period!==state.period){
+   alert('この選手変更は'+period+'の記録です。現在は'+state.period+'のため、出場メンバーを変更しないよう取消を停止しました。該当Qに戻ってから取り消してください。');return;
+  }
   if(!ins.every(id=>current.includes(id))||!outs.every(id=>!current.includes(id))){
    alert('現在の出場メンバーが変更されているため、この選手変更は安全に取り消せません。記録履歴から確認してください。');return;
   }
   state.onCourt[side]=sortByNumber(side,[...current.filter(id=>!ins.includes(id)),...outs]);
   state.periodLineups=state.periodLineups||{};
-  state.periodLineups[latestSub.period]=state.periodLineups[latestSub.period]||{};
-  state.periodLineups[latestSub.period][side]=[...state.onCourt[side]];
+  state.periodLineups[period]=state.periodLineups[period]||{};
+  state.periodLineups[period][side]=[...state.onCourt[side]];
+  // 取消した交代で初めて出場した選手の、このQの出場印だけを戻す。
+  state.appearances[side]=state.appearances[side]||{};
+  for(const id of ins){
+   const hasOtherEvidence=state.events.some(e=>e.side===side&&e.playerId===id&&e.period===period)||(state.periodLineups[period][side]||[]).includes(id);
+   if(!hasOtherEvidence)state.appearances[side][id]=(state.appearances[side][id]||[]).filter(q=>q!==period);
+  }
   state.substitutions=state.substitutions.filter(x=>x.id!==latestSub.id);
   save();renderRecord();alert('直前の選手変更を取り消しました。');return;
  }
